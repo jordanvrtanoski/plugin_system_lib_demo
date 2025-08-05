@@ -1,0 +1,92 @@
+name: Build and Test
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+        with:
+          submodules: recursive
+
+      - name: Setup cmake
+        uses: jwlawson/actions-setup-cmake@v1.13
+        with:
+          cmake-version: '3.22.x'
+
+      - name: Configure
+        run: |
+          cmake -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: |
+          cmake --build build --config Release
+
+      - name: Test
+        run: |
+          cd build
+          ctest --output-on-failure
+
+      - name: Run demo
+        run: |
+          ./build/src/cpp_demo
+
+  build-submodule:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+        with:
+          path: main-project
+
+      - name: Checkout plugin_system_lib
+        uses: actions/checkout@v3
+        with:
+          repository: jordanvrtanoski/plugin-system-lib
+          path: plugin-system-lib
+          ref: main
+
+      - name: Setup cmake
+        uses: jwlawson/actions-setup-cmake@v1.13
+        with:
+          cmake-version: '3.22.x'
+
+      - name: Configure plugin_system_lib
+        run: |
+          cd plugin-system-lib
+          cmake -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build plugin_system_lib
+        run: |
+          cd plugin-system-lib
+          cmake --build build --config Release
+
+      - name: Install plugin_system_lib
+        run: |
+          cd plugin-system-lib
+          cmake --install build --prefix /usr
+
+      - name: Configure main project
+        run: |
+          cd main-project
+          cmake -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build main project
+        run: |
+          cd main-project
+          cmake --build build --config Release
+
+      - name: Test main project
+        run: |
+          cd main-project/build
+          ctest --output-on-failure
+
+      - name: Run demo
+        run: |
+          ./main-project/build/src/cpp_demo
